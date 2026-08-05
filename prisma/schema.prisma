@@ -1,0 +1,173 @@
+// Job Application Tracker
+//
+// Design note: `Application.stage` is a cached value. The source of truth for
+// "how did this application move over time" is the StageEvent table — every
+// transition is recorded there. All funnel and time-in-stage analytics are
+// derived from StageEvent, not from the current stage.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  // "user" | "admin". Plain string, not a DB enum — same convention as
+  // Application.stage/source elsewhere in this schema; the valid set lives
+  // in TypeScript (src/lib/auth.ts), not a SQLite CHECK constraint.
+  role String @default("user")
+
+  // A blocked user is rejected on their next login attempt and, if they
+  // already have a live session, on their very next request — see
+  // getActiveUser() in src/lib/auth.ts.
+  isBlocked Boolean @default(false)
+
+  applications Application[]
+  tags         Tag[]
+}
+
+model Application {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  company String
+  role    String
+  jobUrl  String?
+
+  // Where this came from: linkedin | upwork | referral | direct | toptal | other
+  source   String  @default("direct")
+  location String?
+  isRemote Boolean @default(false)
+
+  salaryMin Int?
+  salaryMax Int?
+  currency  String @default("USD")
+
+  // Cached from the latest StageEvent. Never write this directly —
+  // go through the stage-transition helper so history stays intact.
+  stage String @default("saved")
+
+  appliedAt      DateTime?
+  lastActivityAt DateTime  @default(now())
+  nextActionAt   DateTime?
+
+  notes    String?
+  archived Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  stageEvents StageEvent[]
+  contacts    Contact[]
+  interviews  Interview[]
+  reminders   Reminder[]
+  tags        ApplicationTag[]
+
+  @@index([userId, stage])
+  @@index([userId, archived])
+}
+
+// One row per stage transition. Append-only.
+model StageEvent {
+  id            String      @id @default(cuid())
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  fromStage  String?
+  toStage    String
+  occurredAt DateTime @default(now())
+  note       String?
+
+  @@index([applicationId, occurredAt])
+}
+
+model Contact {
+  id            String      @id @default(cuid())
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  name        String
+  role        String?
+  email       String?
+  linkedinUrl String?
+  notes       String?
+
+  createdAt DateTime @default(now())
+}
+
+model Interview {
+  id            String      @id @default(cuid())
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  // screening | technical | system_design | culture | final
+  type        String
+  scheduledAt DateTime
+  durationMin Int?
+  interviewer String?
+  prepNotes   String?
+  // pending | passed | failed | cancelled
+  outcome     String    @default("pending")
+  feedback    String?
+
+  createdAt DateTime @default(now())
+
+  @@index([applicationId, scheduledAt])
+}
+
+model Tag {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name  String
+  color String @default("#64748b")
+
+  applications ApplicationTag[]
+
+  @@unique([userId, name])
+}
+
+model ApplicationTag {
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  tagId         String
+  tag           Tag         @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([applicationId, tagId])
+}
+
+model Reminder {
+  id            String      @id @default(cuid())
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  // stale_in_stage | manual | interview_upcoming
+  kind        String
+  dueAt       DateTime
+  sentAt      DateTime?
+  dismissedAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([dueAt, sentAt])
+}
+
+// Parsed job pages, keyed by a hash of the URL. Keeps us from re-fetching
+// (and re-parsing) the same posting on every paste.
+model ParsedJobCache {
+  urlHash   String   @id
+  url       String
+  payload   String // JSON blob of ParsedJob
+  createdAt DateTime @default(now())
+}

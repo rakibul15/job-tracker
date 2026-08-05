@@ -1,26 +1,100 @@
 @import "tailwindcss";
 
+/*
+ * Redefines Tailwind's `dark:` variant to key off an explicit `data-theme`
+ * attribute on <html> instead of the `prefers-color-scheme` media query.
+ * Every existing `dark:` class across the app (buttons, badges, forms) starts
+ * responding to the toggle below with no per-component changes — the variant
+ * is what they all compile against.
+ */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --surface: #ffffff;
+  --border-subtle: #e2e8f0;
+  --muted: #64748b;
+}
+
+/* OS preference is the default only until the user picks explicitly — the
+   `:not([data-theme="light"])` guard lets an explicit light choice beat an
+   OS-dark preference, and the plain `[data-theme="dark"]` rule below beats
+   this regardless of OS setting in the other direction. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --background: #0b1120;
+    --foreground: #e2e8f0;
+    --surface: #111827;
+    --border-subtle: #1f2937;
+    --muted: #94a3b8;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0b1120;
+  --foreground: #e2e8f0;
+  --surface: #111827;
+  --border-subtle: #1f2937;
+  --muted: #94a3b8;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-subtle: var(--border-subtle);
+  --color-muted: var(--muted);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+/*
+ * Chart colors. Both modes are chosen, not flipped — the dark ramp runs
+ * light→dark from a different starting step so its lightest end still clears
+ * the dark surface. Validated with the dataviz palette checker (ordinal ramp:
+ * single hue, monotone lightness, visible step gaps, light end above 2:1).
+ */
+.viz {
+  --funnel-1: #86b6ef;
+  --funnel-2: #5598e7;
+  --funnel-3: #2a78d6;
+  --funnel-4: #1c5cab;
+  --funnel-5: #104281;
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --track: #e2e8f0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .viz {
+    --funnel-1: #cde2fb;
+    --funnel-2: #9ec5f4;
+    --funnel-3: #6da7ec;
+    --funnel-4: #3987e5;
+    --funnel-5: #256abf;
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --track: #1f2937;
+  }
+}
+
+:root[data-theme="dark"] .viz {
+  --funnel-1: #cde2fb;
+  --funnel-2: #9ec5f4;
+  --funnel-3: #6da7ec;
+  --funnel-4: #3987e5;
+  --funnel-5: #256abf;
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --track: #1f2937;
 }

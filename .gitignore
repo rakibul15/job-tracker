@@ -39,3 +39,18 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+/src/generated/prisma
+
+# SQLite dev database
+dev.db
+dev.db-journal
+
+# Agent tooling installed by tools, not part of the app
+/.agents/
+/.windsurf/
+/.claude/
+skills-lock.json
+
+# editor
+/.idea/
