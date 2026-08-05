@@ -47,8 +47,8 @@ pulling rows into JS and reducing.
 | | |
 |---|---|
 | Framework | Next.js 16 (App Router, Server Actions) |
-| Database | SQLite in development, Postgres in production — one line in `schema.prisma` |
-| ORM | Prisma 7 with the better-sqlite3 driver adapter |
+| Database | Postgres (Neon), same connection in development and production |
+| ORM | Prisma 7 with the Neon serverless driver adapter |
 | Auth | Signed JWT session in an httpOnly cookie (`jose` + `bcryptjs`) |
 | Styling | Tailwind v4 |
 | Charts | Hand-rolled CSS/SVG — no chart library |
@@ -61,7 +61,7 @@ flipped, so the lightest step still clears the surface in both modes.
 
 ```bash
 npm install
-npm run db:migrate      # creates dev.db and applies migrations
+npm run db:migrate      # applies migrations against DATABASE_URL
 npm run db:seed         # 90 demo applications
 npm run dev
 ```
@@ -69,9 +69,14 @@ npm run dev
 `.env` needs two values:
 
 ```
-DATABASE_URL="file:./dev.db"
+DATABASE_URL="postgresql://user:password@ep-example.region.aws.neon.tech/neondb?sslmode=require"
 AUTH_SECRET="<32+ random characters>"
 ```
+
+`DATABASE_URL` is a Neon connection string — free tier, no card required. Create
+a project at [neon.tech](https://neon.tech), grab the connection string it gives
+you, and paste it in (a branch of that same project works fine for local dev
+too).
 
 Generate a secret with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
 
@@ -88,8 +93,10 @@ Generate a secret with `node -e "console.log(require('crypto').randomBytes(32).t
 ## Deploying
 
 Runs on free tiers with no card required: Vercel (hosting), Neon (Postgres),
-GitHub Actions (the reminder cron). Switch `provider = "sqlite"` to
-`postgresql` in `prisma/schema.prisma` and point `DATABASE_URL` at Neon.
+GitHub Actions (the reminder cron). Point Vercel's `DATABASE_URL` and
+`AUTH_SECRET` env vars at the same Neon connection string and secret used
+locally, then run `npm run db:migrate` once against that database before
+first deploy.
 
 ## Job-link parsing
 

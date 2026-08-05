@@ -25,7 +25,7 @@ export async function getFunnel(userId: string): Promise<FunnelStep[]> {
     SELECT se."toStage" AS stage, COUNT(DISTINCT se."applicationId") AS reached
     FROM "StageEvent" se
     JOIN "Application" a ON a."id" = se."applicationId"
-    WHERE a."userId" = ${userId} AND a."archived" = 0
+    WHERE a."userId" = ${userId} AND a."archived" = false
     GROUP BY se."toStage"
   `
 
@@ -83,7 +83,7 @@ export async function getSourceStats(userId: string): Promise<SourceStat[]> {
       GROUP BY "applicationId"
     ) reached ON reached."applicationId" = a."id"
     WHERE a."userId" = ${userId}
-      AND a."archived" = 0
+      AND a."archived" = false
       AND a."appliedAt" IS NOT NULL
     GROUP BY a."source"
     ORDER BY applied DESC
@@ -112,7 +112,7 @@ export type TimeMetrics = {
 
 export async function getTimeMetrics(userId: string): Promise<TimeMetrics> {
   const [firstResponse] = await prisma.$queryRaw<{ avg_days: number | null }[]>`
-    SELECT AVG(julianday(first_reply."at") - julianday(a."appliedAt")) AS avg_days
+    SELECT AVG(EXTRACT(EPOCH FROM (first_reply."at" - a."appliedAt")) / 86400.0) AS avg_days
     FROM "Application" a
     JOIN (
       SELECT "applicationId", MIN("occurredAt") AS "at"
@@ -121,7 +121,7 @@ export async function getTimeMetrics(userId: string): Promise<TimeMetrics> {
       GROUP BY "applicationId"
     ) first_reply ON first_reply."applicationId" = a."id"
     WHERE a."userId" = ${userId}
-      AND a."archived" = 0
+      AND a."archived" = false
       AND a."appliedAt" IS NOT NULL
       AND first_reply."at" >= a."appliedAt"
   `
@@ -134,7 +134,7 @@ export async function getTimeMetrics(userId: string): Promise<TimeMetrics> {
   >`
     SELECT
       se."toStage" AS stage,
-      AVG(julianday(next."occurredAt") - julianday(se."occurredAt")) AS days,
+      AVG(EXTRACT(EPOCH FROM (next."occurredAt" - se."occurredAt")) / 86400.0) AS days,
       COUNT(*) AS samples
     FROM "StageEvent" se
     JOIN "Application" a ON a."id" = se."applicationId"
@@ -147,7 +147,7 @@ export async function getTimeMetrics(userId: string): Promise<TimeMetrics> {
          AND inner_event."occurredAt" > se."occurredAt"
      )
     WHERE a."userId" = ${userId}
-      AND a."archived" = 0
+      AND a."archived" = false
       AND se."toStage" IN ('applied', 'screening', 'technical', 'final')
     GROUP BY se."toStage"
   `
@@ -178,7 +178,7 @@ export async function getMonthlyTrend(userId: string): Promise<MonthlyPoint[]> {
     { month: string; applied: bigint; replied: bigint; offers: bigint }[]
   >`
     SELECT
-      strftime('%Y-%m', a."appliedAt") AS month,
+      to_char(a."appliedAt", 'YYYY-MM') AS month,
       COUNT(*) AS applied,
       SUM(CASE WHEN reached."screening" IS NOT NULL THEN 1 ELSE 0 END) AS replied,
       SUM(CASE WHEN reached."offer"     IS NOT NULL THEN 1 ELSE 0 END) AS offers
@@ -192,7 +192,7 @@ export async function getMonthlyTrend(userId: string): Promise<MonthlyPoint[]> {
       GROUP BY "applicationId"
     ) reached ON reached."applicationId" = a."id"
     WHERE a."userId" = ${userId}
-      AND a."archived" = 0
+      AND a."archived" = false
       AND a."appliedAt" IS NOT NULL
     GROUP BY month
     ORDER BY month ASC
