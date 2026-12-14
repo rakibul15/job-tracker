@@ -1,5 +1,7 @@
 # Job Tracker
 
+[![CI](https://github.com/rakibul15/job-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/rakibul15/job-tracker/actions/workflows/ci.yml)
+
 Track job applications through every stage — and find out which channels actually
 get replies.
 
@@ -90,6 +92,24 @@ Generate a secret with `node -e "console.log(require('crypto').randomBytes(32).t
 | `npm run db:seed` | Reset demo data (fixed seed — same output every run) |
 | `npm run db:reset` | Drop, re-migrate, re-seed |
 | `npm run db:studio` | Prisma Studio |
+| `npm test` | Unit tests (Vitest, no database needed) |
+| `npm run typecheck` | TypeScript check |
+
+## Tests
+
+`npm test` runs the Vitest suite. Prisma is mocked, so it needs no database and
+runs in about a second.
+
+| File | What it pins down |
+|---|---|
+| `src/lib/applications.test.ts` | `moveStage()` writes the `StageEvent` and the cached `stage` together, refuses to leave a terminal stage, writes nothing on failure, and only touches the caller's own applications |
+| `src/lib/analytics.test.ts` | Funnel conversion and reply-rate math, including a step nobody reached (0, not `NaN`) |
+| `src/lib/stages.test.ts` | Transition rules: skipping steps is fine, terminal stages are final, `saved` stays out of the funnel |
+| `src/lib/job-parser/extract.test.ts` | JSON-LD (incl. `@graph`), bdjobs transfer state, LinkedIn `og:title`, and the single-`<h1>` fallback |
+| `src/lib/job-parser/ssrf-guard.test.ts` | Private, loopback, metadata and IPv4-mapped IPv6 addresses are refused; DNS failures fail closed |
+| `src/lib/job-parser/normalize-url.test.ts` | LinkedIn feed links map to the public job page; look-alike domains don't |
+
+CI runs lint, type-check and tests on every push and pull request.
 
 ## Deploying
 
