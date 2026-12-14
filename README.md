@@ -10,8 +10,9 @@ which is what makes questions like "where does my funnel break?" and "is LinkedI
 worth the time?" answerable.
 
 **Live demo:** [job-tracker-three-ashen.vercel.app](https://job-tracker-three-ashen.vercel.app)
-— ask for a login, or run it locally with the seed (below), which loads 90
-applications across six months so nothing is empty on first look.
+— the login page pre-fills a demo account, so one click signs you in. Or run
+it locally with the seed (below), which loads 90 applications across six
+months so nothing is empty on first look.
 
 ## Screens
 
@@ -175,9 +176,17 @@ refusing to guess a stale "similar jobs" salary off LinkedIn's sidebar).
 
 `User.role` is a plain string (`"user"` default, `"admin"`) — same convention as
 `Application.stage`/`source` elsewhere in this schema, checked in TypeScript
-rather than a DB enum. The seed creates one admin account and two regular
-accounts purely so `/admin` has more than one row to show — see
+rather than a DB enum. The seed creates the demo account and two other regular
+accounts so `/admin` has more than one row to show — see
 [`prisma/seed.ts`](prisma/seed.ts) for the actual accounts it creates.
+
+The demo account is a regular user, because the login page pre-fills it for
+every visitor. The seed creates an admin only when `ADMIN_EMAIL` and
+`ADMIN_PASSWORD` are set, so no admin password lives in the repository:
+
+```bash
+ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='a-long-password' npm run db:seed
+```
 
 Scope is deliberately narrow:
 

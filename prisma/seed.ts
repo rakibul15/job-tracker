@@ -145,11 +145,14 @@ async function main() {
     where: { email: { in: ['demo@jobtracker.dev', ...OTHER_DEMO_USERS.map((u) => u.email)] } },
   })
 
+  // The login page pre-fills this account for anyone who visits the live demo,
+  // so it must stay a regular user: an admin can see, block and delete every
+  // other account. The admin account comes from seedAdmin() below instead.
   const user = await prisma.user.create({
     data: {
       email: 'demo@jobtracker.dev',
       name: 'Demo User',
-      role: 'admin',
+      role: 'user',
       passwordHash: await hash('demo1234', 12),
     },
   })
@@ -400,11 +403,38 @@ async function main() {
     }
   }
 
+  await seedAdmin()
+
   const events = await prisma.stageEvent.count()
   const totalUsers = await prisma.user.count()
+  const admins = await prisma.user.count({ where: { role: 'admin' } })
   console.log(`Seeded ${created} applications and ${events} stage events.`)
-  console.log(`${totalUsers} users total (1 admin + ${OTHER_DEMO_USERS.length} regular).`)
-  console.log('Login with  demo@jobtracker.dev  /  demo1234  (admin)')
+  console.log(`${totalUsers} users total, ${admins} of them admin.`)
+  console.log('Login with  demo@jobtracker.dev  /  demo1234  (regular user)')
+}
+
+/**
+ * Creates the admin account from ADMIN_EMAIL and ADMIN_PASSWORD, so no admin
+ * password lives in the repository. Without both variables, no admin is made.
+ * An existing account with that email is promoted and keeps its password.
+ */
+async function seedAdmin() {
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase()
+  const password = process.env.ADMIN_PASSWORD
+  if (!email || !password) {
+    console.log('ADMIN_EMAIL and ADMIN_PASSWORD are not both set: no admin account created.')
+    return
+  }
+  if (password.length < 12) {
+    throw new Error('ADMIN_PASSWORD must be at least 12 characters.')
+  }
+
+  await prisma.user.upsert({
+    where: { email },
+    update: { role: 'admin' },
+    create: { email, name: 'Admin', role: 'admin', passwordHash: await hash(password, 12) },
+  })
+  console.log(`Admin account: ${email}`)
 }
 
 main()
